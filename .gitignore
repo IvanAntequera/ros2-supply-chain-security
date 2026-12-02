@@ -1,0 +1,8 @@
+# Private keys 
+*.key
+cosign.key
+
+# Artifacts and temporal local tests 
+*.tar.gz
+*-modified.json
+*.tsv
