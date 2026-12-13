@@ -1,4 +1,4 @@
-name: Build Provenance Demo
+name: DevSecOps ROS 2 Lyrical Pipeline
 
 on:
   push:
@@ -11,13 +11,39 @@ permissions:
   attestations: write
 
 jobs:
-  build-and-attest:
+  build-and-gate:
+    name: 1. SCA, Build, SBOM, Gate & Attest
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Package ROS 2 application source
+      - name: Install Trivy and Syft
+        run: |
+          curl -sfL https://raw.githubusercontent.com/aquasecurity/trivy/main/contrib/install.sh | sh -s -- -b /usr/local/bin
+          curl -sSfL https://raw.githubusercontent.com/anchore/syft/main/install.sh | sh -s -- -b /usr/local/bin
+
+      - name: SCA - Scan source dependencies (JSON report)
+        run: trivy fs --format json --output trivy-source-report.json .
+
+      - name: Build ROS 2 Lyrical container image
+        run: docker build -t ros2-lyrical-app:ci .
+
+      - name: Generate CycloneDX SBOMs (Source & Image)
+        run: |
+          syft dir:. -o cyclonedx-json > sbom-source.json
+          syft ros2-lyrical-app:ci -o cyclonedx-json > sbom-image.json
+
+      - name: SCA - Scan container image (JSON report)
+        run: trivy image --format json --output trivy-image-report.json ros2-lyrical-app:ci
+
+      - name: Security Gate - Block HIGH/CRITICAL in application dependencies
+        run: trivy fs --severity HIGH,CRITICAL --exit-code 1 .
+
+      - name: Security Gate - Block fixable CRITICAL in container image
+        run: trivy image --severity CRITICAL --ignore-unfixed --exit-code 1 ros2-lyrical-app:ci
+
+      - name: Package application artifact
         run: |
           tar -czf robot-demo.tar.gz robot_node.py requirements.txt Dockerfile
           sha256sum robot-demo.tar.gz
@@ -27,8 +53,45 @@ jobs:
         with:
           subject-path: robot-demo.tar.gz
 
-      - name: Upload packaged artifact
+      - name: Upload all CI evidence (even if gate fails)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ci-supply-chain-evidence
+          path: |
+            sbom-source.json
+            sbom-image.json
+            trivy-source-report.json
+            trivy-image-report.json
+
+      - name: Upload candidate deployment artifact
         uses: actions/upload-artifact@v4
         with:
           name: robot-demo
           path: robot-demo.tar.gz
+
+  verify-and-deploy:
+    name: 2. Verify Provenance & Controlled Simulation Deploy
+    needs: build-and-gate
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      attestations: read
+    steps:
+      - name: Download candidate artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: robot-demo
+
+      - name: Verify Build Provenance before deployment
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh attestation verify robot-demo.tar.gz \
+            --repo "${{ github.repository }}" \
+            --signer-workflow "${{ github.repository }}/.github/workflows/provenance.yml"
+
+      - name: Controlled Simulation Deployment
+        run: |
+          echo "Provenance and security gates verified. Eligible for simulation release."
+          tar -tzf robot-demo.tar.gz
