@@ -1,0 +1,22 @@
+# Temporary exception for residual risk (Review: 2027-01-15)
+# Package: linux-libc-dev 7.0.0-44.44 (Ubuntu 26.04 C build headers).
+# Justification: No runtime reachability; the container runs a Python node
+# on the host kernel and does not compile modules or expose affected kernel services.
+CVE-2026-100026
+CVE-2026-100100
+CVE-2026-138814
+CVE-2026-138816
+CVE-2026-99287
+CVE-2026-99306
+CVE-2026-99310
+CVE-2026-99343
+CVE-2026-99344
+CVE-2026-99355
+CVE-2026-99362
+CVE-2026-99366
+CVE-2026-99441
+CVE-2026-99460
+CVE-2026-99540
+CVE-2026-99852
+CVE-2026-99890
+CVE-2026-99896
