@@ -1,0 +1,6 @@
+--- evidence/source-v1.tsv	2026-12-13 17:24:21.639673483 +0100
++++ evidence/source-v2.tsv	2026-12-13 17:24:21.643674257 +0100
+@@ -1,2 +1,2 @@
+-pyyaml	5.3.1	pkg:pypi/pyyaml@5.3.1
++pyyaml	6.0.2	pkg:pypi/pyyaml@6.0.2
+ /requirements.txt		
